@@ -1,0 +1,40 @@
+package main
+
+import (
+	"fmt"
+	"time"
+
+	// TestFunction is a simple function for testing
+	"log/slog"
+)
+
+func TestFunction(name string) string {
+	start := time.Now()
+	defer func() {
+		slog.Debug("TestFunction completed",
+
+		// AnotherFunction with multiple statements
+		"duration_ms", time.Since(start).Milliseconds())
+	}()
+	result := fmt.Sprintf("Hello, %s!", name)
+	return result
+}
+
+func AnotherFunction(x, y int) int {
+	start := time.Now()
+	defer func() {
+		slog.Debug("AnotherFunction completed", "duration_ms", time.Since(start).Milliseconds())
+	}()
+	sum := x + y
+	product := x * y
+	return sum + product
+}
+
+func main() {
+	start := time.Now()
+	defer func() {
+		slog.Debug("main completed", "duration_ms", time.Since(start).Milliseconds())
+	}()
+	fmt.Println(TestFunction("World"))
+	fmt.Println(AnotherFunction(5, 3))
+}
