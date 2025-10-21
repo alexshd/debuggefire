@@ -2,46 +2,47 @@ package cmd
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
-	"github.com/shdlabs/SSTorytime/debuggefire/internal/instrumenter"
+	"github.com/alexshd/debuggefire/internal/instrumenter"
 	"github.com/spf13/cobra"
 )
 
 var (
-	injectRecursive bool
-	injectBackup    bool
+	addRecursive bool
+	addBackup    bool
 )
 
-var injectCmd = &cobra.Command{
-	Use:   "inject [file or directory]",
-	Short: "Inject timing and debug logging into Go functions",
+var add = &cobra.Command{
+	Use:   "add [file or directory]",
+	Short: "Add timing and debug logging into Go functions",
 	Long: `Parse Go source files and automatically inject:
   - slog import
   - time import  
   - Timing code with defer at the start of each function
   - Debug logging with function name and duration`,
-	Example: `  # Inject into a single file
-  debuggefire inject myfile.go
-  
-  # Inject into all files in a directory
-  debuggefire inject ./pkg
-  
-  # Inject recursively with backup
-  debuggefire inject ./pkg --recursive --backup`,
+	Example: `  # Add to a single file
+  debuggefire add myfile.go
+
+  # Add to all files in a directory
+  debuggefire add ./pkg
+
+  # Add recursively with backup
+  debuggefire add ./pkg --recursive --backup`,
 	Args: cobra.ExactArgs(1),
-	RunE: runInject,
+	RunE: runAdd,
 }
 
 func init() {
-	rootCmd.AddCommand(injectCmd)
+	rootCmd.AddCommand(add)
 
-	injectCmd.Flags().BoolVarP(&injectRecursive, "recursive", "r", false, "Process directories recursively")
-	injectCmd.Flags().BoolVarP(&injectBackup, "backup", "b", true, "Create backup files (.bak)")
+	add.Flags().BoolVarP(&addRecursive, "recursive", "r", false, "Process directories recursively")
+	add.Flags().BoolVarP(&addBackup, "backup", "b", true, "Create backup files (.bak)")
 }
 
-func runInject(cmd *cobra.Command, args []string) error {
+func runAdd(cmd *cobra.Command, args []string) error {
 	targetPath := args[0]
 
 	// Check if path exists
@@ -50,11 +51,11 @@ func runInject(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("cannot access %s: %v", targetPath, err)
 	}
 
-	inst := instrumenter.NewInstrumenter(injectBackup)
+	inst := instrumenter.NewInstrumenter(addBackup)
 
 	// Process based on file or directory
 	if info.IsDir() {
-		return processDirectory(inst, targetPath, injectRecursive, true)
+		return processDirectory(inst, targetPath, addRecursive, true)
 	}
 
 	// Single file
@@ -67,7 +68,7 @@ func runInject(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to inject: %v", err)
 	}
 
-	fmt.Printf("  ✓ Instrumented successfully\n")
+	slog.Info("✅", slog.String("file", targetPath), slog.String("status", "injected successfully"))
 	return nil
 }
 
@@ -101,17 +102,17 @@ func processDirectory(inst *instrumenter.Instrumenter, dir string, recursive boo
 	}
 
 	if len(files) == 0 {
-		fmt.Printf("No Go files found in %s\n", dir)
+		slog.Error("no files in", slog.String("directory", dir))
 		return nil
 	}
 
-	fmt.Printf("Found %d Go files\n", len(files))
+	slog.Info("Found", slog.Int("count", len(files)))
 
 	successCount := 0
 	errorCount := 0
 
 	for _, file := range files {
-		fmt.Printf("Processing: %s\n", file)
+		slog.Info("processing", slog.String("file", file))
 		var err error
 		if inject {
 			err = inst.InjectFile(file)
@@ -120,15 +121,15 @@ func processDirectory(inst *instrumenter.Instrumenter, dir string, recursive boo
 		}
 
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "  ✗ Error: %v\n", err)
+			slog.Error("failed to process file", slog.String("file", file), "error", err)
 			errorCount++
 		} else {
-			fmt.Printf("  ✓ Completed successfully\n")
+			slog.Info("completed successfully", slog.String("file", file))
 			successCount++
 		}
 	}
 
-	fmt.Printf("\nCompleted: %d successful, %d errors\n", successCount, errorCount)
+	slog.Info("Completed", slog.Int("successful", successCount), slog.Int("errors", errorCount))
 
 	if errorCount > 0 {
 		return fmt.Errorf("encountered %d errors during processing", errorCount)

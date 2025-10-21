@@ -5,9 +5,9 @@ import (
 	// TestFunction is a simple function for testing
 )
 
-func TestFunction(name string) string {
+// AnotherFunction with multiple statements
 
-	// AnotherFunction with multiple statements
+func TestFunction(name string) string {
 
 	result := fmt.Sprintf("Hello, %s!", name)
 	return result

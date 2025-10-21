@@ -1,3 +1,5 @@
+// Package instrumenter provides functionality to inject and remove
+// timing instrumentation and debug logging in Go source files.
 package instrumenter
 
 import (
@@ -10,6 +12,8 @@ import (
 	"os"
 	"strings"
 )
+
+const start = "__debuggefire_t0__"
 
 type Instrumenter struct {
 	createBackup bool
@@ -75,7 +79,11 @@ func (inst *Instrumenter) InjectFile(filePath string) error {
 	}
 
 	// Write the modified AST back to file
-	return inst.writeFile(filePath, fset, node)
+	err = inst.writeFile(filePath, fset, node)
+	if err != nil {
+		return fmt.Errorf("failed to write file: %w", err)
+	}
+	return nil
 }
 
 // RemoveFile removes timing instrumentation from all functions in a Go file
@@ -228,7 +236,7 @@ func init() {
 	slog.SetDefault(slog.New(
 		tint.NewHandler(os.Stderr, &tint.Options{
 			Level:      slog.LevelDebug, // Change to LevelInfo to reduce verbosity
-			TimeFormat: "15:04:05.000",  // HH:MM:SS format
+			TimeFormat: "15:04:05.0000",  // HH:MM:SS format
 			NoColor:    false,           // Enable colored output
 			AddSource:  true,
 		}),
@@ -319,7 +327,7 @@ func (inst *Instrumenter) isAlreadyInstrumented(fn *ast.FuncDecl) bool {
 	// Check first statement for "start := time.Now()"
 	if assign, ok := fn.Body.List[0].(*ast.AssignStmt); ok {
 		if len(assign.Lhs) == 1 && len(assign.Rhs) == 1 {
-			if ident, ok := assign.Lhs[0].(*ast.Ident); ok && ident.Name == "start" {
+			if ident, ok := assign.Lhs[0].(*ast.Ident); ok && ident.Name == start {
 				if call, ok := assign.Rhs[0].(*ast.CallExpr); ok {
 					if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
 						if x, ok := sel.X.(*ast.Ident); ok {
@@ -340,7 +348,7 @@ func (inst *Instrumenter) injectTiming(fn *ast.FuncDecl, fset *token.FileSet) {
 
 	// Create: start := time.Now()
 	startStmt := &ast.AssignStmt{
-		Lhs: []ast.Expr{ast.NewIdent("start")},
+		Lhs: []ast.Expr{ast.NewIdent(start)},
 		Tok: token.DEFINE,
 		Rhs: []ast.Expr{
 			&ast.CallExpr{
@@ -356,8 +364,8 @@ func (inst *Instrumenter) injectTiming(fn *ast.FuncDecl, fset *token.FileSet) {
 	// We'll construct it as text and parse it
 	deferCode := fmt.Sprintf(`defer func() {
 		slog.Debug("%s completed",
-			"duration_ms", time.Since(start).Milliseconds())
-	}()`, funcName)
+			"duration", time.Since(%s))
+	}()`, funcName, start)
 
 	// Parse the defer statement
 	deferExpr, err := parser.ParseExpr(deferCode)
@@ -382,19 +390,14 @@ func (inst *Instrumenter) injectTiming(fn *ast.FuncDecl, fset *token.FileSet) {
 										},
 										&ast.BasicLit{
 											Kind:  token.STRING,
-											Value: `"duration_ms"`,
+											Value: `"duration"`,
 										},
 										&ast.CallExpr{
 											Fun: &ast.SelectorExpr{
-												X: &ast.CallExpr{
-													Fun: &ast.SelectorExpr{
-														X:   ast.NewIdent("time"),
-														Sel: ast.NewIdent("Since"),
-													},
-													Args: []ast.Expr{ast.NewIdent("start")},
-												},
-												Sel: ast.NewIdent("Milliseconds"),
+												X:   ast.NewIdent("time"),
+												Sel: ast.NewIdent("Since"),
 											},
+											Args: []ast.Expr{ast.NewIdent(start)},
 										},
 									},
 								},
@@ -427,7 +430,7 @@ func (inst *Instrumenter) removeTiming(fn *ast.FuncDecl) bool {
 	// Remove "start := time.Now()" if it's the first statement
 	if assign, ok := fn.Body.List[0].(*ast.AssignStmt); ok {
 		if len(assign.Lhs) == 1 && len(assign.Rhs) == 1 {
-			if ident, ok := assign.Lhs[0].(*ast.Ident); ok && ident.Name == "start" {
+			if ident, ok := assign.Lhs[0].(*ast.Ident); ok && ident.Name == start {
 				fn.Body.List = fn.Body.List[1:]
 				modified = true
 			}

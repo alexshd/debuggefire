@@ -2,10 +2,11 @@ package cmd
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 
-	"github.com/shdlabs/SSTorytime/debuggefire/internal/instrumenter"
+	"github.com/alexshd/debuggefire/internal/instrumenter"
 	"github.com/spf13/cobra"
 )
 
@@ -61,11 +62,11 @@ func runRemove(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("file must have .go extension: %s", targetPath)
 	}
 
-	fmt.Printf("Processing file: %s\n", targetPath)
+	slog.Info("processing", slog.String("file", targetPath))
 	if err := inst.RemoveFile(targetPath); err != nil {
 		return fmt.Errorf("failed to remove: %v", err)
 	}
 
-	fmt.Printf("  ✓ Removed instrumentation successfully\n")
+	slog.Info("✅ removed instrumentation", slog.String("file", targetPath))
 	return nil
 }

@@ -1,6 +1,6 @@
 # https://taskfile.dev
 
-version: '3'
+version: "3"
 
 vars:
   GREETING: Hello, World!
@@ -8,5 +8,23 @@ vars:
 tasks:
   default:
     cmds:
-      - echo "{{.GREETING}}"
-    silent: true
+      - task -l
+
+  test:
+    aliases:
+      - t
+    desc: Run tests
+    cmds:
+      - gotest ./... -v
+
+  build:
+    aliases:
+      - b
+    desc: build
+    cmds: [go build -race ./cmd/debuggefire/]
+
+  clean:
+    aliases:
+      - c
+    desc: clean
+    cmds: [rm -rf debuggefire]
