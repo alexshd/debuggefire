@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] - 2025-10-20
+## [0.1.0] - 2025-10-24
 
 ### Added
 
@@ -57,13 +57,32 @@ After this update (with tint):
 - Source file and line number
 - Clean, readable format
 
-## [1.0.0] - 2025-10-20
+### Testing
 
-### Initial Release
+- **Comprehensive test suite**: 17 tests covering instrumenter and cmd packages
+- **Test coverage**:
+  - AST manipulation correctness
+  - CLI argument parsing
+  - File/directory handling
+  - Error cases and edge cases
+  - Add/remove roundtrip verification
+  - Backup functionality
+  - Recursive vs non-recursive processing
+
+### Fixed
+
+- Test isolation issue with package-level flag variables
+- AST construction bug in fallback defer code generation
+- Variable naming collision prevention using `__debuggefire_t0__`
+
+## Previous Development
+
+### Initial Implementation
 
 - AST-based Go code instrumentation
-- Cobra CLI with inject/remove commands
+- Cobra CLI with add/remove commands
 - Automatic timing code injection with slog.Debug
 - Recursive directory processing
 - Backup file support
 - Smart import management for time and log/slog
+```

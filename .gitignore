@@ -1,5 +1,6 @@
 # Binaries
 bin/
+debuggefire
 *.exe
 *.exe~
 *.dll
@@ -26,4 +27,5 @@ go.work
 .DS_Store
 Thumbs.db
 
-debuggifire
+# Backup files
+*.bak
